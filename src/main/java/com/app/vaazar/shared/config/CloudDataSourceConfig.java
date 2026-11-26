@@ -63,33 +63,46 @@ public class CloudDataSourceConfig {
         config.setValidationTimeout(3000);
         config.setInitializationFailTimeout(-1); // Allow resilient startup even if a node is offline
 
-        if (dbUrl != null && !dbUrl.isBlank() && 
-            (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://"))) {
-            try {
-                URI uri = new URI(dbUrl);
-                String host = uri.getHost();
-                int port = uri.getPort() > 0 ? uri.getPort() : 5432;
-                String path = uri.getPath();
-                String dbName = (path != null && path.startsWith("/")) ? path.substring(1) : path;
+        if (dbUrl != null && !dbUrl.isBlank()) {
+            dbUrl = dbUrl.trim();
+            if (dbUrl.startsWith("\"") && dbUrl.endsWith("\"") && dbUrl.length() > 2) {
+                dbUrl = dbUrl.substring(1, dbUrl.length() - 1).trim();
+            }
 
-                String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + dbName;
-                if (uri.getQuery() != null && !uri.getQuery().isBlank()) {
-                    jdbcUrl += "?" + uri.getQuery();
-                } else if (host != null && !host.equals("localhost") && !host.equals("127.0.0.1")) {
-                    jdbcUrl += "?sslmode=require";
-                }
-                config.setJdbcUrl(jdbcUrl);
+            if (dbUrl.startsWith("jdbc:postgresql://") || dbUrl.startsWith("jdbc:postgres://")) {
+                config.setJdbcUrl(dbUrl);
+                log.info("Configured {} with direct JDBC URL", poolName);
+            } else if (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://")) {
+                try {
+                    URI uri = new URI(dbUrl);
+                    String host = uri.getHost();
+                    int port = uri.getPort() > 0 ? uri.getPort() : 5432;
+                    String path = uri.getPath();
+                    String dbName = (path != null && path.startsWith("/")) ? path.substring(1) : path;
 
-                if (uri.getUserInfo() != null) {
-                    String[] userInfoParts = uri.getUserInfo().split(":", 2);
-                    config.setUsername(userInfoParts[0]);
-                    if (userInfoParts.length > 1) {
-                        config.setPassword(userInfoParts[1]);
+                    String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + dbName;
+                    if (uri.getQuery() != null && !uri.getQuery().isBlank()) {
+                        jdbcUrl += "?" + uri.getQuery();
+                    } else if (host != null && !host.equals("localhost") && !host.equals("127.0.0.1")) {
+                        jdbcUrl += "?sslmode=require";
                     }
+                    config.setJdbcUrl(jdbcUrl);
+
+                    if (uri.getUserInfo() != null) {
+                        String[] userInfoParts = uri.getUserInfo().split(":", 2);
+                        config.setUsername(userInfoParts[0]);
+                        if (userInfoParts.length > 1) {
+                            config.setPassword(userInfoParts[1]);
+                        }
+                    }
+                    log.info("Configured {} with host: {}, database: {}", poolName, host, dbName);
+                } catch (Exception e) {
+                    log.error("Failed to parse DB URL for {}, falling back to default properties: {}", poolName, e.getMessage());
+                    config.setJdbcUrl(fallbackUrl);
+                    config.setUsername(fallbackUser);
+                    config.setPassword(fallbackPass);
                 }
-                log.info("Configured {} with host: {}, database: {}", poolName, host, dbName);
-            } catch (Exception e) {
-                log.error("Failed to parse DB URL for {}, falling back to default properties: {}", poolName, e.getMessage());
+            } else {
                 config.setJdbcUrl(fallbackUrl);
                 config.setUsername(fallbackUser);
                 config.setPassword(fallbackPass);
