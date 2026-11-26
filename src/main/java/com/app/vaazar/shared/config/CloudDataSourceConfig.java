@@ -61,6 +61,7 @@ public class CloudDataSourceConfig {
         config.setDriverClassName("org.postgresql.Driver");
         config.setConnectionTimeout(6000); // 6s fast timeout for seamless failover
         config.setValidationTimeout(3000);
+        config.setInitializationFailTimeout(-1); // Allow resilient startup even if a node is offline
 
         if (dbUrl != null && !dbUrl.isBlank() && 
             (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://"))) {
